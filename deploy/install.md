@@ -59,12 +59,18 @@ directory itself via JSON-RPC before each recording starts.
 
 ## 3. Generate a self-signed TLS certificate
 
+Replace `<BOX_IP>` with the actual IP you'll connect to. The `-addext subjectAltName`
+is required, not optional -- Chromium-based browsers (Chrome, Edge) have ignored the
+`CN` field for hostname matching since 2017 and need a matching SAN, or they'll show
+"Not secure" regardless of whether the cert is otherwise trusted.
+
 ```
 sudo mkdir -p /etc/jamulus-recorder/tls
 sudo openssl req -x509 -nodes -newkey rsa:4096 \
   -keyout /etc/jamulus-recorder/tls/privkey.pem \
   -out /etc/jamulus-recorder/tls/fullchain.pem \
-  -days 3650 -subj "/CN=jamulus-recorder"
+  -days 3650 -subj "/CN=jamulus-recorder" \
+  -addext "subjectAltName=IP:<BOX_IP>"
 ```
 
 Note the certificate fingerprint for later verification:
