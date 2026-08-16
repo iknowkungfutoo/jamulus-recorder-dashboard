@@ -33,7 +33,7 @@ class JamulusRpcClient:
         sock = socket.create_connection((self._host, self._port), timeout=RECV_TIMEOUT_SECONDS)
         sock.settimeout(RECV_TIMEOUT_SECONDS)
         try:
-            self._send(sock, "jamulus/apiAuthentication", {"secret": self._secret})
+            self._send(sock, "jamulus/apiAuth", {"secret": self._secret})
             auth_response = self._recv(sock)
             if "error" in auth_response:
                 raise JsonRpcError(auth_response["error"]["code"], auth_response["error"]["message"])
@@ -47,11 +47,16 @@ class JamulusRpcClient:
             sock.close()
 
     def _send(self, sock: socket.socket, method: str, params: dict | None) -> None:
+        # Jamulus's JSON-RPC server requires a `params` object on every call,
+        # even ones that take no arguments -- omitting it entirely is rejected.
         request_id = self._next_id
         self._next_id += 1
-        payload: dict[str, Any] = {"jsonrpc": "2.0", "method": method, "id": request_id}
-        if params is not None:
-            payload["params"] = params
+        payload: dict[str, Any] = {
+            "jsonrpc": "2.0",
+            "method": method,
+            "params": params if params is not None else {},
+            "id": request_id,
+        }
         logger.debug("JSON-RPC -> %s:%s %s", self._host, self._port, _redact(payload))
         sock.sendall((json.dumps(payload) + "\n").encode("utf-8"))
 
