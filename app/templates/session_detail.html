@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ session.name }} - jamulus-recorder{% endblock %}
+{% block nav %}
+<a href="/">Dashboard</a>
+<a href="/instances/{{ instance.name }}/sessions">{{ instance.name }} sessions</a>
+<form method="post" action="/logout" style="display:inline">
+  <button type="submit">Log out</button>
+</form>
+{% endblock %}
+{% block content %}
+<h1>{{ session.name }}</h1>
+<p>
+  <a href="/instances/{{ instance.name }}/sessions/{{ session.name }}/download-zip">Download all as .zip</a>
+</p>
+<table class="files">
+  <thead><tr><th>File</th><th>Type</th><th>Size</th><th></th></tr></thead>
+  <tbody>
+    {% for file in session.files %}
+    <tr>
+      <td><a href="/instances/{{ instance.name }}/sessions/{{ session.name }}/download/{{ file.name }}">{{ file.name }}</a></td>
+      <td>{{ file.kind }}</td>
+      <td>{{ (file.size_bytes / 1048576) | round(2) }} MB</td>
+      <td>
+        <form method="post"
+              action="/instances/{{ instance.name }}/sessions/{{ session.name }}/files/{{ file.name }}/delete"
+              onsubmit="return confirm('Delete this file?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

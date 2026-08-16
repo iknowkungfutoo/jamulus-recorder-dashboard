@@ -1,0 +1,45 @@
+# Copy this file to config.yaml and fill in real values.
+# config.yaml is gitignored -- never commit it, it will contain real
+# secrets, ports and server-specific paths.
+
+app:
+  # The app always binds to 127.0.0.1 -- nginx handles the external port/TLS.
+  host: 127.0.0.1
+  port: 8000
+  # Random string used to sign session cookies. Generate your own, e.g.:
+  #   python -c "import secrets; print(secrets.token_hex(32))"
+  session_secret: "CHANGE_ME_TO_A_RANDOM_64_CHAR_STRING"
+  session_idle_minutes: 30
+  session_absolute_hours: 12
+
+lockout:
+  # 5 failed logins in a row triggers a soft lock for this many minutes.
+  soft_lock_minutes: 15
+  # A second soft lock within this many minutes of the first one clearing
+  # escalates to a hard lock (requires `python -m app.admin reset-password`).
+  escalation_window_minutes: 60
+
+disk_space:
+  warning_threshold_gb: 5
+  warning_threshold_percent: 10
+
+smtp:
+  enabled: false
+  host: smtp.example.com
+  port: 587
+  username: ""
+  password: ""
+  from_address: "jamulus-recorder@example.com"
+  to_address: "you@example.com"
+
+instances:
+  - name: public
+    jsonrpc_host: 127.0.0.1
+    jsonrpc_port: 9911
+    jsonrpc_secret_file: /etc/jamulus/public.secret
+    recording_dir: /home/jamulus/jamulus-recorder/public
+  - name: private
+    jsonrpc_host: 127.0.0.1
+    jsonrpc_port: 9912
+    jsonrpc_secret_file: /etc/jamulus/private.secret
+    recording_dir: /home/jamulus/jamulus-recorder/private

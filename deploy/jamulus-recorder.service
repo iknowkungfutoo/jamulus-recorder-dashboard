@@ -1,0 +1,21 @@
+[Unit]
+Description=jamulus-recorder web app
+After=network.target
+
+[Service]
+Type=simple
+User=jamrecorder
+Group=jamrecorder
+WorkingDirectory=/opt/jamulus-recorder
+Environment=CONFIG_PATH=/opt/jamulus-recorder/config.yaml
+Environment=LOG_LEVEL=INFO
+ExecStart=/opt/jamulus-recorder/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/jamulus-recorder/app/data /home/jamulus/jamulus-recorder
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

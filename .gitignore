@@ -1,0 +1,11 @@
+config.yaml
+*.secret
+app/data/auth_state.json
+deploy/nginx.conf
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.env

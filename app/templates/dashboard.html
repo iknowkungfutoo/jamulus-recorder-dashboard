@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - jamulus-recorder{% endblock %}
+{% block nav %}
+<a href="/">Dashboard</a>
+{% for instance in instances %}
+<a href="/instances/{{ instance.name }}/sessions">{{ instance.name }} sessions</a>
+{% endfor %}
+<form method="post" action="/logout" style="display:inline">
+  <button type="submit">Log out</button>
+</form>
+{% endblock %}
+{% block content %}
+<div class="instance-grid">
+  {% for instance in instances %}
+  <section class="card" id="card-{{ instance.name }}">
+    <h2>{{ instance.name }}</h2>
+    <p class="status" id="status-{{ instance.name }}">Loading…</p>
+    <p class="disk" id="disk-{{ instance.name }}">Loading…</p>
+    <div class="actions">
+      <form method="post" action="/instances/{{ instance.name }}/start">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Start</button>
+      </form>
+      <form method="post" action="/instances/{{ instance.name }}/stop">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Stop</button>
+      </form>
+      <form method="post" action="/instances/{{ instance.name }}/restart">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Restart</button>
+      </form>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>startStatusPolling();</script>
+{% endblock %}
