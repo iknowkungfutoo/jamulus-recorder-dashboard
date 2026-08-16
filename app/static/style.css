@@ -5,6 +5,7 @@
   --muted: #6e6e73;
   --border: #d7d7db;
   --accent: #2f6fed;
+  --visited: #0f9b8e;
   --danger: #d64545;
   --warning-bg: #fdecea;
 }
@@ -17,6 +18,7 @@
     --muted: #9a9a9e;
     --border: #3a3b3e;
     --accent: #5b9bff;
+    --visited: #4fd1c5;
     --danger: #ff6b6b;
     --warning-bg: #3a2323;
   }
@@ -29,11 +31,16 @@
   --muted: #9a9a9e;
   --border: #3a3b3e;
   --accent: #5b9bff;
+  --visited: #4fd1c5;
   --danger: #ff6b6b;
   --warning-bg: #3a2323;
 }
 
 * { box-sizing: border-box; }
+
+a { color: var(--accent); }
+a:visited { color: var(--visited); }
+a:hover { text-decoration: none; }
 
 body {
   margin: 0;
