@@ -94,10 +94,12 @@ cp config.example.yaml config.yaml
 # the two instances' jsonrpc ports/secret file paths/recording dirs from steps 1-2,
 # disk thresholds, SMTP.
 
-.venv/bin/python -m app.admin reset-password
-# sets your real password -- the app has no usable password until you run this
-
 sudo chown -R jamrecorder:jamrecorder /opt/jamulus-recorder/app/data
+
+sudo -u jamrecorder .venv/bin/python -m app.admin reset-password
+# sets your real password -- the app has no usable password until you run this.
+# Must run as jamrecorder (not your own user) since that's who owns app/data --
+# this also applies later if you ever need to clear a hard lockout.
 ```
 
 Pick a non-default port for the app to be reachable on externally -- don't reuse `8443`
@@ -140,8 +142,8 @@ reachable from `127.0.0.1`, which is already the default bind.
   the included `.rpp`/`.lof` file directly.
 - Try 5 wrong passwords in a row, confirm the soft lock kicks in and clears itself after
   `soft_lock_minutes`; trigger it a second time within `escalation_window_minutes` and
-  confirm it escalates to a hard lock requiring `python -m app.admin reset-password` to
-  clear.
+  confirm it escalates to a hard lock requiring
+  `sudo -u jamrecorder .venv/bin/python -m app.admin reset-password` to clear.
 - If SMTP is enabled, confirm a lockout email arrives for both the soft and hard lock
   transitions.
 

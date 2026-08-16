@@ -15,7 +15,12 @@ RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/opt/jamulus-recorder/app/data /home/jamulus/jamulus-recorder
-ProtectHome=true
+# ProtectHome=true is deliberately omitted: the app needs full access to a
+# path under /home/jamulus (the recording dirs), and ReadWritePaths does not
+# reliably restore access there under ProtectHome=true (confirmed empirically
+# with systemd-run against the deployed unit's exact properties -- stat fails
+# with ProtectHome=true even with the same ReadWritePaths, succeeds without it).
+# ProtectSystem=strict already covers the rest of the filesystem.
 
 [Install]
 WantedBy=multi-user.target
