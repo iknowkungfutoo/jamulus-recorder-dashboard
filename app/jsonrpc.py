@@ -84,7 +84,7 @@ class JamulusRpcClient:
         return self._call("jamulusserver/restartRecording")
 
     def set_recording_directory(self, directory: str) -> Any:
-        return self._call("jamulusserver/setRecordingDirectory", {"directory": directory})
+        return self._call("jamulusserver/setRecordingDirectory", {"recordingDirectory": directory})
 
 
 def _redact(payload: dict) -> dict:

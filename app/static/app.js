@@ -31,9 +31,14 @@ function startStatusPolling() {
           const diskEl = document.getElementById("disk-" + name);
           if (statusEl) {
             const recorder = entry.recorder || {};
-            statusEl.textContent = recorder.error
-              ? "Unreachable: " + recorder.error
-              : "Recording: " + (recorder.recording ? "yes" : "no");
+            if (recorder.error) {
+              statusEl.textContent = "Unreachable: " + recorder.error;
+            } else {
+              statusEl.textContent = "Recording: " + (recorder.enabled ? "enabled" : "disabled");
+              if (recorder.errorMessage) {
+                statusEl.textContent += " (" + recorder.errorMessage + ")";
+              }
+            }
           }
           if (diskEl) {
             const disk = entry.disk || {};
