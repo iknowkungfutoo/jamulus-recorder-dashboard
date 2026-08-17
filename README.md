@@ -4,6 +4,8 @@ A small web app to control recording on one or more Jamulus servers, browse and 
 past recording sessions, and download the audio (plus the REAPER/Audacity project files
 Jamulus generates alongside it) for import into a DAW.
 
+![Dashboard screenshot](docs/dashboard-screenshot.png)
+
 ## Features
 
 - Start / stop / restart recording per instance via Jamulus's JSON-RPC API
@@ -53,4 +55,4 @@ certificate, and installing the app as a systemd service behind nginx.
 
 ## License
 
-AGPL-3.0, matching Jamulus's own license. See [`LICENSE`](LICENSE).
+AGPL-3.0. See [`LICENSE`](LICENSE).
