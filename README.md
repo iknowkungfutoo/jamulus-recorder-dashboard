@@ -1,4 +1,4 @@
-# jamulus-recorder
+# jamulus-recorder-dashboard
 
 A small web app to control recording on one or more Jamulus servers, browse and manage
 past recording sessions, and download the audio (plus the REAPER/Audacity project files

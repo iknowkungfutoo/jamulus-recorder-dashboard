@@ -32,7 +32,7 @@ smtp:
   port: 587
   username: ""
   password: ""
-  from_address: "jamulus-recorder@example.com"
+  from_address: "jamulus-recorder-dashboard@example.com"
   to_address: "you@example.com"
 
 instances:
@@ -40,9 +40,9 @@ instances:
     jsonrpc_host: 127.0.0.1
     jsonrpc_port: 9911
     jsonrpc_secret_file: /etc/jamulus/public.secret
-    recording_dir: /home/jamulus/jamulus-recorder/public
+    recording_dir: /home/jamulus/jamulus-recorder-dashboard/public
   - name: private
     jsonrpc_host: 127.0.0.1
     jsonrpc_port: 9912
     jsonrpc_secret_file: /etc/jamulus/private.secret
-    recording_dir: /home/jamulus/jamulus-recorder/private
+    recording_dir: /home/jamulus/jamulus-recorder-dashboard/private

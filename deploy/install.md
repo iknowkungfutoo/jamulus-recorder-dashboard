@@ -1,8 +1,8 @@
-# Deploying jamulus-recorder
+# Deploying jamulus-recorder-dashboard
 
 This guide covers a typical deployment on a single Ubuntu/Debian server running one or
-more Jamulus headless server instances, with jamulus-recorder installed alongside them
-to control recording and browse sessions.
+more Jamulus headless server instances, with jamulus-recorder-dashboard installed
+alongside them to control recording and browse sessions.
 
 It assumes:
 
@@ -68,11 +68,11 @@ sudo systemctl enable --now jamulus-headless@jamulus_private.conf.service
 
 Double check recording isn't accidentally disabled -- `--norecord` should NOT be present
 anywhere in `ExecStart` or the env files, or Jamulus will silently refuse to record
-regardless of what jamulus-recorder tells it to do.
+regardless of what jamulus-recorder-dashboard tells it to do.
 
 ### Enable the JSON-RPC API
 
-jamulus-recorder talks to each Jamulus instance over its JSON-RPC API, which is off by
+jamulus-recorder-dashboard talks to each Jamulus instance over its JSON-RPC API, which is off by
 default. For each instance, pick a distinct local port and generate a secret:
 
 ```
@@ -123,7 +123,7 @@ Leave these JSON-RPC ports closed to the internet -- they only need to be reacha
 
 ## 2. Create the recording directories and app user
 
-jamulus-recorder runs as its own unprivileged system user, and needs write access to a
+jamulus-recorder-dashboard runs as its own unprivileged system user, and needs write access to a
 recording directory per instance (which it also tells Jamulus to use, via JSON-RPC,
 before each recording starts -- Jamulus's own `-R`/`--recorddir` flag is not needed and
 should be left unset so the two don't fight over it).
@@ -131,9 +131,9 @@ should be left unset so the two don't fight over it).
 ```
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin jamrecorder
 sudo usermod -aG jamrecorder jamulus     # lets Jamulus's writes land in a jamrecorder-readable group
-sudo mkdir -p /srv/jamulus-recorder/public /srv/jamulus-recorder/private
-sudo chown -R jamulus:jamrecorder /srv/jamulus-recorder
-sudo chmod -R 2770 /srv/jamulus-recorder
+sudo mkdir -p /srv/jamulus-recorder-dashboard/public /srv/jamulus-recorder-dashboard/private
+sudo chown -R jamulus:jamrecorder /srv/jamulus-recorder-dashboard
+sudo chmod -R 2770 /srv/jamulus-recorder-dashboard
 ```
 
 The `2` in `2770` is the setgid bit -- it makes new files/directories Jamulus creates
@@ -156,11 +156,11 @@ the `CN` field for hostname matching since 2017 and will show "Not secure" witho
 matching SAN, regardless of whether the cert is otherwise trusted:
 
 ```
-sudo mkdir -p /etc/jamulus-recorder/tls
+sudo mkdir -p /etc/jamulus-recorder-dashboard/tls
 sudo openssl req -x509 -nodes -newkey rsa:4096 \
-  -keyout /etc/jamulus-recorder/tls/privkey.pem \
-  -out /etc/jamulus-recorder/tls/fullchain.pem \
-  -days 3650 -subj "/CN=jamulus-recorder" \
+  -keyout /etc/jamulus-recorder-dashboard/tls/privkey.pem \
+  -out /etc/jamulus-recorder-dashboard/tls/fullchain.pem \
+  -days 3650 -subj "/CN=jamulus-recorder-dashboard" \
   -addext "subjectAltName=IP:<YOUR_SERVER_IP>"
 ```
 
@@ -169,7 +169,7 @@ connect from a browser (this is what protects you from someone else on the netwo
 presenting their own cert instead):
 
 ```
-openssl x509 -in /etc/jamulus-recorder/tls/fullchain.pem -noout -fingerprint -sha256
+openssl x509 -in /etc/jamulus-recorder-dashboard/tls/fullchain.pem -noout -fingerprint -sha256
 ```
 
 ## 4. Deploy the app
@@ -177,15 +177,15 @@ openssl x509 -in /etc/jamulus-recorder/tls/fullchain.pem -noout -fingerprint -sh
 Copy the app to the server (adjust the source path/user/host):
 
 ```
-sudo mkdir -p /opt/jamulus-recorder
-sudo chown $USER /opt/jamulus-recorder
-scp -r app requirements.txt config.example.yaml deploy README.md <user>@<host>:/opt/jamulus-recorder/
+sudo mkdir -p /opt/jamulus-recorder-dashboard
+sudo chown $USER /opt/jamulus-recorder-dashboard
+scp -r app requirements.txt config.example.yaml deploy README.md <user>@<host>:/opt/jamulus-recorder-dashboard/
 ```
 
 On the server:
 
 ```
-cd /opt/jamulus-recorder
+cd /opt/jamulus-recorder-dashboard
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
@@ -198,7 +198,7 @@ Edit `config.yaml`:
 - disk space thresholds and SMTP settings, if you want lockout email alerts
 
 ```
-sudo chown -R jamrecorder:jamrecorder /opt/jamulus-recorder/app/data
+sudo chown -R jamrecorder:jamrecorder /opt/jamulus-recorder-dashboard/app/data
 
 sudo -u jamrecorder .venv/bin/python -m app.admin reset-password
 ```
@@ -211,10 +211,10 @@ lockout.
 Install the systemd service:
 
 ```
-sudo cp deploy/jamulus-recorder.service /etc/systemd/system/
+sudo cp deploy/jamulus-recorder-dashboard.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now jamulus-recorder
-sudo systemctl status jamulus-recorder
+sudo systemctl enable --now jamulus-recorder-dashboard
+sudo systemctl status jamulus-recorder-dashboard
 ```
 
 Set up nginx as a TLS-terminating reverse proxy. Pick a port for the app to be reachable
@@ -224,8 +224,8 @@ on externally -- avoid anything already in use by other services on the box:
 cp deploy/nginx.conf.example deploy/nginx.conf
 # edit deploy/nginx.conf: replace <APP_PORT> with your chosen port and confirm the
 # TLS paths from step 3
-sudo cp deploy/nginx.conf /etc/nginx/sites-available/jamulus-recorder
-sudo ln -s /etc/nginx/sites-available/jamulus-recorder /etc/nginx/sites-enabled/
+sudo cp deploy/nginx.conf /etc/nginx/sites-available/jamulus-recorder-dashboard
+sudo ln -s /etc/nginx/sites-available/jamulus-recorder-dashboard /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 ```
 

@@ -29,13 +29,13 @@ def send_lockout_email(kind: str, source_ip: str, minutes: int | None = None) ->
         return
 
     if kind == "soft":
-        subject = "jamulus-recorder: temporarily locked"
+        subject = "jamulus-recorder-dashboard: temporarily locked"
         body = (
             f"Login temporarily locked for {minutes} minutes after 5 failed attempts.\n"
             f"Source IP: {source_ip}\nTime: {datetime.now(timezone.utc).isoformat()}"
         )
     else:
-        subject = "jamulus-recorder: PERMANENTLY locked"
+        subject = "jamulus-recorder-dashboard: PERMANENTLY locked"
         body = (
             "Login permanently locked after repeated failed-attempt bursts.\n"
             "Run `python -m app.admin reset-password` over SSH to restore access.\n"

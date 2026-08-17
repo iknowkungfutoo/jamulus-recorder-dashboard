@@ -1,20 +1,20 @@
 [Unit]
-Description=jamulus-recorder web app
+Description=jamulus-recorder-dashboard web app
 After=network.target
 
 [Service]
 Type=simple
 User=jamrecorder
 Group=jamrecorder
-WorkingDirectory=/opt/jamulus-recorder
-Environment=CONFIG_PATH=/opt/jamulus-recorder/config.yaml
+WorkingDirectory=/opt/jamulus-recorder-dashboard
+Environment=CONFIG_PATH=/opt/jamulus-recorder-dashboard/config.yaml
 Environment=LOG_LEVEL=INFO
-ExecStart=/opt/jamulus-recorder/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+ExecStart=/opt/jamulus-recorder-dashboard/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/opt/jamulus-recorder/app/data /home/jamulus/jamulus-recorder
+ReadWritePaths=/opt/jamulus-recorder-dashboard/app/data /home/jamulus/jamulus-recorder-dashboard
 # ProtectHome=true is deliberately omitted: the app needs full access to a
 # path under /home/jamulus (the recording dirs), and ReadWritePaths does not
 # reliably restore access there under ProtectHome=true (confirmed empirically
