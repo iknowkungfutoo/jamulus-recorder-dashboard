@@ -28,9 +28,13 @@ function startStatusPolling() {
       .then((data) => {
         for (const [name, entry] of Object.entries(data)) {
           const statusEl = document.getElementById("status-" + name);
-          const diskEl = document.getElementById("disk-" + name);
+          const indicatorEl = document.getElementById("rec-indicator-" + name);
+          const fillEl = document.getElementById("disk-fill-" + name);
+          const labelEl = document.getElementById("disk-label-" + name);
+
+          const recorder = entry.recorder || {};
+          const recording = !recorder.error && !!recorder.enabled;
           if (statusEl) {
-            const recorder = entry.recorder || {};
             if (recorder.error) {
               statusEl.textContent = "Unreachable: " + recorder.error;
             } else {
@@ -40,14 +44,26 @@ function startStatusPolling() {
               }
             }
           }
-          if (diskEl) {
+          if (indicatorEl) {
+            indicatorEl.classList.toggle("live", recording);
+            indicatorEl.title = recording ? "Recording" : "Not recording";
+          }
+
+          if (fillEl && labelEl) {
             const disk = entry.disk || {};
             if (disk.error) {
-              diskEl.textContent = "Disk: " + disk.error;
+              labelEl.textContent = "Disk: " + disk.error;
+              fillEl.style.width = "0%";
+              fillEl.classList.remove("green", "amber", "red");
             } else {
-              diskEl.textContent =
-                "Free: " + formatBytes(disk.free_bytes) + " / " + formatBytes(disk.total_bytes);
-              diskEl.classList.toggle("warning", !!disk.warning);
+              const freePercent = disk.total_bytes ? (disk.free_bytes / disk.total_bytes) * 100 : 0;
+              const usedPercent = 100 - freePercent;
+              fillEl.style.width = Math.max(0, Math.min(100, usedPercent)).toFixed(1) + "%";
+              fillEl.classList.remove("green", "amber", "red");
+              fillEl.classList.add(disk.level || "green");
+              labelEl.textContent =
+                Math.round(usedPercent) + "% full — " +
+                formatBytes(disk.free_bytes) + " free / " + formatBytes(disk.total_bytes) + " total";
             }
           }
         }

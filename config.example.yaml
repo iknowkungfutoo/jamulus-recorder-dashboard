@@ -20,8 +20,11 @@ lockout:
   escalation_window_minutes: 60
 
 disk_space:
+  # Free space below this percentage (or below warning_threshold_gb) shows red.
   warning_threshold_gb: 5
   warning_threshold_percent: 10
+  # Free space below this percentage (but above the red threshold) shows amber.
+  caution_threshold_percent: 30
 
 smtp:
   enabled: false

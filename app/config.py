@@ -39,6 +39,7 @@ class LockoutConfig:
 class DiskSpaceConfig:
     warning_threshold_gb: float
     warning_threshold_percent: float
+    caution_threshold_percent: float
 
 
 @dataclass

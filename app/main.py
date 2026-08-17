@@ -100,23 +100,28 @@ async def logout(request: Request, _: None = Depends(require_login)):
 
 @app.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request, _: None = Depends(require_login)):
+    columns = [
+        {"instance": instance, "sessions": recordings.list_sessions(instance.recording_dir)}
+        for instance in config.instances
+    ]
     return templates.TemplateResponse(
         request,
         "dashboard.html",
         {
-            "instances": config.instances,
+            "columns": columns,
             "csrf_token": request.session.get("csrf_token"),
         },
     )
 
 
-def _disk_warning(free_bytes: int, total_bytes: int) -> bool:
+def _disk_level(free_bytes: int, total_bytes: int) -> str:
     free_gb = free_bytes / (1024**3)
     free_percent = (free_bytes / total_bytes * 100) if total_bytes else 0
-    return (
-        free_gb < config.disk_space.warning_threshold_gb
-        or free_percent < config.disk_space.warning_threshold_percent
-    )
+    if free_gb < config.disk_space.warning_threshold_gb or free_percent <= config.disk_space.warning_threshold_percent:
+        return "red"
+    if free_percent <= config.disk_space.caution_threshold_percent:
+        return "amber"
+    return "green"
 
 
 @app.get("/api/status")
@@ -138,7 +143,7 @@ async def api_status(request: Request, _: None = Depends(require_login)):
             entry["disk"] = {
                 "free_bytes": free,
                 "total_bytes": total,
-                "warning": _disk_warning(free, total),
+                "level": _disk_level(free, total),
             }
         except OSError as exc:
             logger.warning("Failed to read disk usage for %s: %s", instance.name, exc)
@@ -177,40 +182,6 @@ async def restart_recording(
     client = jsonrpc.JamulusRpcClient(instance.jsonrpc_host, instance.jsonrpc_port, instance.jsonrpc_secret)
     client.restart_recording()
     return RedirectResponse("/", status_code=303)
-
-
-@app.get("/instances/{instance_name}/sessions", response_class=HTMLResponse)
-async def sessions_list(instance_name: str, request: Request, _: None = Depends(require_login)):
-    instance = config.instance(instance_name)
-    sessions = recordings.list_sessions(instance.recording_dir)
-    return templates.TemplateResponse(
-        request,
-        "sessions.html",
-        {
-            "instance": instance,
-            "sessions": sessions,
-            "csrf_token": request.session.get("csrf_token"),
-        },
-    )
-
-
-@app.get("/instances/{instance_name}/sessions/{session_name}", response_class=HTMLResponse)
-async def session_detail(
-    instance_name: str, session_name: str, request: Request, _: None = Depends(require_login)
-):
-    instance = config.instance(instance_name)
-    session = recordings.get_session(instance.recording_dir, session_name)
-    if session is None:
-        raise HTTPException(status_code=404, detail="Session not found")
-    return templates.TemplateResponse(
-        request,
-        "session_detail.html",
-        {
-            "instance": instance,
-            "session": session,
-            "csrf_token": request.session.get("csrf_token"),
-        },
-    )
 
 
 @app.get("/instances/{instance_name}/sessions/{session_name}/download/{file_name}")
@@ -260,7 +231,7 @@ async def delete_session_route(
 ):
     instance = config.instance(instance_name)
     recordings.delete_session(instance.recording_dir, session_name)
-    return RedirectResponse(f"/instances/{instance_name}/sessions", status_code=303)
+    return RedirectResponse("/", status_code=303)
 
 
 @app.post("/instances/{instance_name}/sessions/{session_name}/files/{file_name}/delete")
@@ -273,4 +244,4 @@ async def delete_file_route(
 ):
     instance = config.instance(instance_name)
     recordings.delete_file(instance.recording_dir, session_name, file_name)
-    return RedirectResponse(f"/instances/{instance_name}/sessions/{session_name}", status_code=303)
+    return RedirectResponse("/", status_code=303)
