@@ -1,21 +1,80 @@
 # Deploying jamulus-recorder
 
-Written for the Lightsail box described in planning: Ubuntu 24.04, SSH as `ubuntu` with
-passwordless sudo, existing Jamulus systemd template `jamulus-headless@.service` with
-per-instance env files `/etc/jamulus_public.conf` / `/etc/jamulus_private.conf`, both
-Jamulus processes running as user `jamulus` group `www-data`.
+This guide covers a typical deployment on a single Ubuntu/Debian server running one or
+more Jamulus headless server instances, with jamulus-recorder installed alongside them
+to control recording and browse sessions.
 
-## 1. Enable the JSON-RPC API on both Jamulus instances
+It assumes:
 
-For each of `/etc/jamulus_public.conf` and `/etc/jamulus_private.conf`, add a line
-(adjust ports/paths, keep the two instances' secrets and ports different):
+- Ubuntu 22.04+ or Debian 12+, with SSH access and `sudo`.
+- One or more Jamulus headless servers already running, or that you're happy to set up
+  fresh (covered in step 1).
+- You're comfortable adjusting paths/ports/usernames below to fit your own setup --
+  none of the specific values here are load-bearing, they're just consistent examples.
+
+If you're only running a single Jamulus instance, skip the "per-instance" repetition
+below and just do it once.
+
+## 1. Install and configure Jamulus headless server(s)
+
+If Jamulus is already installed and running as a systemd service, skip to
+["Enable the JSON-RPC API"](#enable-the-json-rpc-api) below -- you mainly need each
+instance's JSON-RPC port/secret and recording directory.
+
+### Install
+
+Debian/Ubuntu packages are published on the
+[Jamulus releases page](https://github.com/jamulussoftware/jamulus/releases); grab the
+`.deb` for your architecture and install it, or build from source per
+[COMPILING.md](https://github.com/jamulussoftware/jamulus/blob/main/COMPILING.md). The
+package installs a `jamulus` system user and a single-instance systemd unit,
+`jamulus-headless.service`, with a hardcoded `ExecStart`.
+
+### Running more than one instance
+
+The stock unit only supports one instance. To run several (e.g. a public server and a
+private/invite-only one) on the same box, convert it into a template unit driven by
+per-instance environment files:
 
 ```
-JSONRPC=--jsonrpcport 9911 --jsonrpcsecretfile /etc/jamulus/public.secret
+sudo systemctl edit --full jamulus-headless.service
 ```
-(use `9912` and `/etc/jamulus/private.secret` for the private instance)
 
-Generate each secret file:
+Rename the file to `jamulus-headless@.service` (or copy its contents into a new file at
+that path) and change `ExecStart` to read its arguments from an environment file named
+after the instance:
+
+```ini
+[Service]
+EnvironmentFile=/etc/jamulus_%i.conf
+ExecStart=/usr/bin/jamulus-headless -s -n $JAMULUS_ARGS $JSONRPC
+```
+
+Then for each instance, create its env file, e.g. `/etc/jamulus_public.conf`:
+
+```
+JAMULUS_ARGS=--serverinfo "My Server;My Genre;My Location" --welcomemessage "Welcome!"
+```
+
+and `/etc/jamulus_private.conf` similarly (see the
+[server options wiki page](https://jamulus.io/wiki/Running-a-Server#server-mode-related-options)
+for the full flag list). Enable and start each instance by its env file's basename:
+
+```
+sudo systemctl daemon-reload
+sudo systemctl enable --now jamulus-headless@jamulus_public.conf.service
+sudo systemctl enable --now jamulus-headless@jamulus_private.conf.service
+```
+
+Double check recording isn't accidentally disabled -- `--norecord` should NOT be present
+anywhere in `ExecStart` or the env files, or Jamulus will silently refuse to record
+regardless of what jamulus-recorder tells it to do.
+
+### Enable the JSON-RPC API
+
+jamulus-recorder talks to each Jamulus instance over its JSON-RPC API, which is off by
+default. For each instance, pick a distinct local port and generate a secret:
+
 ```
 sudo mkdir -p /etc/jamulus
 sudo sh -c 'openssl rand -hex 32 > /etc/jamulus/public.secret'
@@ -24,45 +83,77 @@ sudo chown jamulus:jamulus /etc/jamulus/*.secret
 sudo chmod 600 /etc/jamulus/*.secret
 ```
 
-Edit the shared unit template so `${JSONRPC}` is appended to `ExecStart`:
-```
-sudo systemctl edit --full jamulus-headless@.service
-# add ${JSONRPC} to the end of the ExecStart line
-```
+Add the JSON-RPC flags to each instance's env file (or directly to `ExecStart` if you're
+only running one instance):
 
-Restart both instances (this interrupts any live session — pick a quiet time):
+```
+JSONRPC=--jsonrpcport 9911 --jsonrpcsecretfile /etc/jamulus/public.secret
+```
+(use a different port, e.g. `9912`, and `/etc/jamulus/private.secret` for a second
+instance -- ports and secrets must not be shared between instances)
+
+If you used the template unit above, `$JSONRPC` in `ExecStart` already picks this up.
+Otherwise add `${JSONRPC}` to the single instance's `ExecStart` line via
+`systemctl edit --full jamulus-headless.service`.
+
+Restart the instance(s) -- this drops any live session, so pick a quiet time:
+
 ```
 sudo systemctl daemon-reload
 sudo systemctl restart jamulus-headless@jamulus_public.conf.service
 sudo systemctl restart jamulus-headless@jamulus_private.conf.service
 ```
 
-Verify each JSON-RPC port answers locally (it's a raw newline-delimited TCP JSON-RPC 2.0
-endpoint, not HTTP -- `nc 127.0.0.1 9911` and paste a request line is the simplest check):
+Verify each JSON-RPC port answers locally. It's a raw newline-delimited TCP JSON-RPC 2.0
+endpoint, not HTTP -- `nc` and a pasted request line is the simplest check:
+
 ```
-echo '{"jsonrpc":"2.0","method":"jamulus/apiAuthentication","params":{"secret":"<contents of public.secret>"},"id":1}' | nc -q1 127.0.0.1 9911
+echo '{"jsonrpc":"2.0","method":"jamulus/apiAuth","params":{"secret":"<contents of public.secret>"},"id":1}' | nc -q1 127.0.0.1 9911
 ```
 
-## 2. Create the new recording directories and app user
+A successful response confirms the port, secret, and auth method all line up. Note that
+the JSON-RPC auth method is `jamulus/apiAuth` (not `apiAuthentication`, despite older
+references online), and every JSON-RPC call needs an explicit `"params": {}`, even
+argument-less ones -- confirm against the version of Jamulus you're running by checking
+[`docs/JSON-RPC.md`](https://github.com/jamulussoftware/jamulus/blob/main/docs/JSON-RPC.md)
+in the Jamulus source tree if anything doesn't match.
+
+Leave these JSON-RPC ports closed to the internet -- they only need to be reachable from
+`127.0.0.1`, which is the default bind and doesn't need a firewall rule to enforce.
+
+## 2. Create the recording directories and app user
+
+jamulus-recorder runs as its own unprivileged system user, and needs write access to a
+recording directory per instance (which it also tells Jamulus to use, via JSON-RPC,
+before each recording starts -- Jamulus's own `-R`/`--recorddir` flag is not needed and
+should be left unset so the two don't fight over it).
 
 ```
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin jamrecorder
 sudo usermod -aG jamrecorder jamulus     # lets Jamulus's writes land in a jamrecorder-readable group
-sudo mkdir -p /home/jamulus/jamulus-recorder/public /home/jamulus/jamulus-recorder/private
-sudo chown -R jamulus:jamrecorder /home/jamulus/jamulus-recorder
-sudo chmod -R 2770 /home/jamulus/jamulus-recorder
+sudo mkdir -p /srv/jamulus-recorder/public /srv/jamulus-recorder/private
+sudo chown -R jamulus:jamrecorder /srv/jamulus-recorder
+sudo chmod -R 2770 /srv/jamulus-recorder
 ```
 
-These are new, separate from the legacy recording paths already in use by the old PHP
-tool -- do not point Jamulus's own `-R` flag at them; the new app sets the recording
-directory itself via JSON-RPC before each recording starts.
+The `2` in `2770` is the setgid bit -- it makes new files/directories Jamulus creates
+inside inherit the `jamrecorder` group, so the app can read (and delete) them later.
 
-## 3. Generate a self-signed TLS certificate
+If Jamulus's systemd unit sets `UMask=` explicitly, make sure it's permissive enough for
+group members to write too (`UMask=0002` is a safe default) -- systemd's own default of
+`0022` will make Jamulus create session files the `jamrecorder` group can read but not
+write, which breaks session deletion from the app later.
 
-Replace `<BOX_IP>` with the actual IP you'll connect to. The `-addext subjectAltName`
-is required, not optional -- Chromium-based browsers (Chrome, Edge) have ignored the
-`CN` field for hostname matching since 2017 and need a matching SAN, or they'll show
-"Not secure" regardless of whether the cert is otherwise trusted.
+## 3. Set up TLS
+
+You need a certificate for the app's HTTPS endpoint. If the server has a real hostname
+with public DNS, use [Let's Encrypt](https://letsencrypt.org/) via `certbot` instead of
+the self-signed cert below -- browsers will trust it automatically.
+
+For an IP-only setup without a domain, a self-signed cert works, but requires a
+`subjectAltName` matching the IP -- Chromium-based browsers (Chrome, Edge) have ignored
+the `CN` field for hostname matching since 2017 and will show "Not secure" without a
+matching SAN, regardless of whether the cert is otherwise trusted:
 
 ```
 sudo mkdir -p /etc/jamulus-recorder/tls
@@ -70,47 +161,54 @@ sudo openssl req -x509 -nodes -newkey rsa:4096 \
   -keyout /etc/jamulus-recorder/tls/privkey.pem \
   -out /etc/jamulus-recorder/tls/fullchain.pem \
   -days 3650 -subj "/CN=jamulus-recorder" \
-  -addext "subjectAltName=IP:<BOX_IP>"
+  -addext "subjectAltName=IP:<YOUR_SERVER_IP>"
 ```
 
-Note the certificate fingerprint for later verification:
+Note the certificate's fingerprint so you can verify it out-of-band the first time you
+connect from a browser (this is what protects you from someone else on the network path
+presenting their own cert instead):
+
 ```
 openssl x509 -in /etc/jamulus-recorder/tls/fullchain.pem -noout -fingerprint -sha256
 ```
-The first time you connect from a browser, compare this fingerprint against what the
-browser shows before trusting the warning -- this is what protects you from someone else
-on the network path presenting their own cert.
 
 ## 4. Deploy the app
+
+Copy the app to the server (adjust the source path/user/host):
 
 ```
 sudo mkdir -p /opt/jamulus-recorder
 sudo chown $USER /opt/jamulus-recorder
-scp -i yourkey.pem -r app requirements.txt config.example.yaml deploy README.md <user>@<ip>:/opt/jamulus-recorder/
+scp -r app requirements.txt config.example.yaml deploy README.md <user>@<host>:/opt/jamulus-recorder/
 ```
 
-On the box:
+On the server:
+
 ```
 cd /opt/jamulus-recorder
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
 cp config.example.yaml config.yaml
-# edit config.yaml: session_secret (python3 -c "import secrets; print(secrets.token_hex(32))"),
-# the two instances' jsonrpc ports/secret file paths/recording dirs from steps 1-2,
-# disk thresholds, SMTP.
+```
 
+Edit `config.yaml`:
+- `session_secret` -- generate with `python3 -c "import secrets; print(secrets.token_hex(32))"`
+- each instance's `jsonrpc_port` / `jsonrpc_secret_file` / `recording_dir` from steps 1-2
+- disk space thresholds and SMTP settings, if you want lockout email alerts
+
+```
 sudo chown -R jamrecorder:jamrecorder /opt/jamulus-recorder/app/data
 
 sudo -u jamrecorder .venv/bin/python -m app.admin reset-password
-# sets your real password -- the app has no usable password until you run this.
-# Must run as jamrecorder (not your own user) since that's who owns app/data --
-# this also applies later if you ever need to clear a hard lockout.
 ```
 
-Pick a non-default port for the app to be reachable on externally -- don't reuse `8443`
-or any number from these docs, choose your own and keep it out of git
-(see `deploy/nginx.conf`, gitignored).
+That last command sets your real login password -- the app has no usable password until
+you run it. It must run as `jamrecorder` (not your own user), since that's who owns
+`app/data`; you'll need the same command again later if you ever need to clear a hard
+lockout.
+
+Install the systemd service:
 
 ```
 sudo cp deploy/jamulus-recorder.service /etc/systemd/system/
@@ -118,6 +216,9 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now jamulus-recorder
 sudo systemctl status jamulus-recorder
 ```
+
+Set up nginx as a TLS-terminating reverse proxy. Pick a port for the app to be reachable
+on externally -- avoid anything already in use by other services on the box:
 
 ```
 cp deploy/nginx.conf.example deploy/nginx.conf
@@ -130,32 +231,24 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## 5. Open the port
 
-In the Lightsail firewall (or security group), open your chosen app port (TCP) plus the
-two existing Jamulus UDP ports (already open if the instances are already reachable).
-Leave the JSON-RPC ports (9911/9912) closed to the internet -- they only need to be
-reachable from `127.0.0.1`, which is already the default bind.
+In your server's firewall (`ufw`, a cloud provider's security group/firewall console,
+etc.), open your chosen app port (TCP) plus each Jamulus instance's UDP port. Leave the
+JSON-RPC ports closed to the internet, per step 1.
 
 ## 6. Verify end-to-end
 
-- Browse to `https://<box-ip>:<APP_PORT>`, accept the self-signed cert (after checking
-  its fingerprint), log in with the password set in step 4.
-- Dashboard should show both instances' recorder status and disk space, auto-updating
-  every ~12s.
+- Browse to `https://<server-ip-or-host>:<APP_PORT>`, accept/verify the TLS certificate,
+  and log in with the password set in step 4.
+- The dashboard should show every configured instance's recorder status and disk space,
+  auto-refreshing every few seconds.
 - Start a recording on one instance from the dashboard, confirm a session folder appears
   under its sessions page once you stop it.
-- Download a session as a zip and unzip it; the per-client WAVs should be time-aligned
+- Download a session as a zip and unzip it -- the per-client WAVs should be time-aligned
   when dragged onto a DAW timeline at position 0. REAPER/Audacity users can instead open
   the included `.rpp`/`.lof` file directly.
-- Try 5 wrong passwords in a row, confirm the soft lock kicks in and clears itself after
-  `soft_lock_minutes`; trigger it a second time within `escalation_window_minutes` and
-  confirm it escalates to a hard lock requiring
+- Try 5 wrong passwords in a row and confirm the soft lockout kicks in and clears itself
+  after `soft_lock_minutes`; trigger it a second time within `escalation_window_minutes`
+  and confirm it escalates to a hard lock requiring
   `sudo -u jamrecorder .venv/bin/python -m app.admin reset-password` to clear.
 - If SMTP is enabled, confirm a lockout email arrives for both the soft and hard lock
   transitions.
-
-## 7. Decommission the legacy tool (later, once you're confident in the new app)
-
-The existing `jamulus-server-remote` PHP tool on Apache:80 is untouched by any of the
-above and can keep running in parallel until you're ready to cut over. When ready:
-disable its Apache site, but leave the rest of Apache (the unrelated `BanThemAllToHell`
-PHP pages) alone.
