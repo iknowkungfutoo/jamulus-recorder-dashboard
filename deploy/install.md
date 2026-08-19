@@ -153,17 +153,20 @@ openssl x509 -in /etc/jamulus-recorder-dashboard/tls/fullchain.pem -noout -finge
 
 ## 4. Deploy the app
 
-Copy the app to the server (adjust the source path/user/host):
+Download the release tarball from the project's GitHub Releases page and copy it to the
+server (adjust the destination user/host):
 
 ```
-sudo mkdir -p /opt/jamulus-recorder-dashboard
-sudo chown $USER /opt/jamulus-recorder-dashboard
-scp -r app requirements.txt config.example.yaml deploy README.md <user>@<host>:/opt/jamulus-recorder-dashboard/
+scp jamulus-recorder-dashboard-*.tar.gz <user>@<host>:
 ```
 
 On the server:
 
 ```
+sudo mkdir -p /opt/jamulus-recorder-dashboard
+sudo chown $USER /opt/jamulus-recorder-dashboard
+tar xzf jamulus-recorder-dashboard-*.tar.gz --strip-components=1 -C /opt/jamulus-recorder-dashboard
+
 cd /opt/jamulus-recorder-dashboard
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
